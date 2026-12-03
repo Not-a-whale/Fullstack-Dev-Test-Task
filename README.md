@@ -3,6 +3,50 @@
 [![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
 [![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
 
+## Submission Map — Where Everything Lives
+
+This fork bundles two separate Ender Turing assignment tasks on top of the
+template, plus the AI conversation records the assignment requires. Start
+here if you're reviewing the submission.
+
+### Task 1 — Role-Based Access Control
+
+Original assignment: <https://github.com/evios/Fullstack-Dev-Test-Task>.
+Adds a three-tier role model (**Admin** / **Manager** / **Member**),
+replacing the boolean `is_superuser` flag, enforced in the backend and
+reflected in the frontend.
+
+| Area | Where |
+|---|---|
+| Role model, migrations | `backend/app/models.py` (`UserRole`), `backend/app/alembic/versions/b1ad062423d5_add_user_role.py`, `8465fca293d2_drop_user_is_superuser.py` |
+| Access-control dependencies, write-skew guard | `backend/app/api/deps.py` |
+| Role-aware routes | `backend/app/api/routes/{users,items,metrics}.py` |
+| Backend tests | `backend/tests/api/routes/{test_users,test_items,test_metrics,test_user_access_concurrency}.py` |
+| Shared frontend role checks | `frontend/src/lib/access.ts` |
+| Users / Metrics / Dashboard pages | `frontend/src/routes/_layout/{admin,metrics,index}.tsx` |
+| Admin UI components, sidebar, global 401/403 handling | `frontend/src/components/Admin/*`, `frontend/src/components/Sidebar/AppSidebar.tsx`, `frontend/src/main.tsx` |
+| Frontend e2e tests | `frontend/tests/{admin,metrics,login,user-settings}.spec.ts` |
+| Manual review script (all 3 roles, from a fresh clone) | [development.md § Review Role-Based Access Locally](./development.md#review-role-based-access-locally) |
+
+### Task 2 — Ghost Blog Deploy (Infrastructure Task)
+
+A one-click script deploying [Ghost](https://ghost.org) to Hetzner Cloud
+with **no public SSH access at all** (Tailscale SSH/Funnel tunnels only).
+
+| Area | Where |
+|---|---|
+| Everything — scripts, cloud-init, env template, architecture notes | [infrastructure/ghost-deploy/](./infrastructure/ghost-deploy) (see that folder's own `README.md`) |
+
+### AI Conversation Records
+
+| What | Where |
+|---|---|
+| Complete raw transcript for Task 1 (required by the assignment) | [ai-conversations/claude-code-session-eb3e55cc.jsonl](./ai-conversations/claude-code-session-eb3e55cc.jsonl) |
+| Human-readable companion rendering of the same session (non-authoritative) | [ai-conversations/conversation-readable.md](./ai-conversations/conversation-readable.md) |
+| Notes on the one redaction applied | [ai-conversations/README.md](./ai-conversations/README.md) |
+
+No separate AI-conversation record was produced for Task 2 in this repository.
+
 ## Technology Stack and Features
 
 - ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
@@ -78,14 +122,6 @@ Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./dep
 General development docs: [development.md](./development.md).
 
 This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
-
-Reviewing a role-based access change: [Review Role-Based Access Locally](./development.md#review-role-based-access-locally).
-
-## Infrastructure Task: Ghost Blog Deploy
-
-A separate, one-click script to deploy the [Ghost](https://ghost.org) blogging platform to a
-cloud provider with **no public SSH access** (tunnel-only): [infrastructure/ghost-deploy](./infrastructure/ghost-deploy).
-See that folder's own README for prerequisites, usage, and design notes.
 
 ## Release Notes
 
