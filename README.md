@@ -81,6 +81,12 @@ This includes the local FastAPI and Vite workflow, Docker Compose services, `.en
 
 Reviewing a role-based access change: [Review Role-Based Access Locally](./development.md#review-role-based-access-locally).
 
+## Infrastructure Task: Ghost Blog Deploy
+
+A separate, one-click script to deploy the [Ghost](https://ghost.org) blogging platform to a
+cloud provider with **no public SSH access** (tunnel-only): [infrastructure/ghost-deploy](./infrastructure/ghost-deploy).
+See that folder's own README for prerequisites, usage, and design notes.
+
 ## Release Notes
 
 Check the file [release-notes.md](./release-notes.md).
