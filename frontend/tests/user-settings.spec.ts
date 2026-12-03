@@ -14,11 +14,31 @@ test("My profile tab is active by default", async ({ page }) => {
   )
 })
 
-test("All tabs are visible", async ({ page }) => {
+test("Admin has My profile and Password, but not Danger zone", async ({
+  page,
+}) => {
   await page.goto("/settings")
-  for (const tab of tabs) {
-    await expect(page.getByRole("tab", { name: tab })).toBeVisible()
-  }
+  await expect(page.getByRole("tab", { name: "My profile" })).toBeVisible()
+  await expect(page.getByRole("tab", { name: "Password" })).toBeVisible()
+  await expect(page.getByRole("tab", { name: "Danger zone" })).not.toBeVisible()
+})
+
+test.describe("Danger zone for a regular user", () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test("A regular user has all three tabs, including Danger zone", async ({
+    page,
+  }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    await createUser({ email, password })
+    await logInUser(page, email, password)
+
+    await page.goto("/settings")
+    for (const tab of tabs) {
+      await expect(page.getByRole("tab", { name: tab })).toBeVisible()
+    }
+  })
 })
 
 test.describe("Edit user profile", () => {
@@ -49,6 +69,59 @@ test.describe("Edit user profile", () => {
     await expect(
       page.locator("form").getByText(updatedName, { exact: true }),
     ).toBeVisible()
+  })
+
+  test("403 keeps the session, 401 ends it", async ({ page }) => {
+    const accessTokenBefore = await page.evaluate(() =>
+      localStorage.getItem("access_token"),
+    )
+
+    // Only PATCH is faked; GET (the currentUser refetch the 403 branch
+    // triggers) and everything else still hits the real backend.
+    let patchStatus: 401 | 403 = 403
+    await page.route("**/api/v1/users/me", async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.continue()
+        return
+      }
+      const detail =
+        patchStatus === 403
+          ? "The user doesn't have enough privileges"
+          : "Could not validate credentials"
+      await route.fulfill({
+        status: patchStatus,
+        contentType: "application/json",
+        body: JSON.stringify({ detail }),
+      })
+    })
+
+    // 403 first: access was narrowed mid-session. The token must survive
+    // and the user stays on the page so it can show the operation's error.
+    await page.getByRole("button", { name: "Edit" }).click()
+    await page.getByLabel("Full name").fill("Forbidden Name")
+    await page.getByRole("button", { name: "Save" }).click()
+
+    await expect(
+      page.getByText("The user doesn't have enough privileges"),
+    ).toBeVisible()
+    await expect(page).toHaveURL("/settings")
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("access_token")))
+      .toBe(accessTokenBefore)
+
+    // Then 401: the same mutation, same route, but now the token is dead
+    // and the session must actually end. The form is still in edit mode
+    // from the failed attempt above, so no extra "Edit" click is needed.
+    patchStatus = 401
+    await page.getByLabel("Full name").fill("Doomed Name")
+    await page.getByRole("button", { name: "Save" }).click()
+
+    await page.waitForURL("/login")
+    await expect(page).toHaveURL("/login")
+    const accessTokenAfter = await page.evaluate(() =>
+      localStorage.getItem("access_token"),
+    )
+    expect(accessTokenAfter).toBeNull()
   })
 
   test("Edit user email with an invalid email shows error", async ({

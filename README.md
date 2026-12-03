@@ -79,6 +79,8 @@ General development docs: [development.md](./development.md).
 
 This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
 
+Reviewing a role-based access change: [Review Role-Based Access Locally](./development.md#review-role-based-access-locally).
+
 ## Release Notes
 
 Check the file [release-notes.md](./release-notes.md).

@@ -10,7 +10,8 @@ export type UserTableData = UserPublic & {
   isCurrentUser: boolean
 }
 
-export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
+// Shared by Admin and Manager; Manager stops here, Admin adds actions below.
+export const baseColumns: ColumnDef<DataTableFeatures, UserTableData>[] = [
   {
     accessorKey: "full_name",
     header: "Full Name",
@@ -40,11 +41,14 @@ export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
     ),
   },
   {
-    accessorKey: "is_superuser",
+    accessorKey: "role",
     header: "Role",
     cell: ({ row }) => (
-      <Badge variant={row.original.is_superuser ? "default" : "secondary"}>
-        {row.original.is_superuser ? "Superuser" : "User"}
+      <Badge
+        className="capitalize"
+        variant={row.original.role === "admin" ? "default" : "secondary"}
+      >
+        {row.original.role}
       </Badge>
     ),
   },
@@ -65,6 +69,10 @@ export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
       </div>
     ),
   },
+]
+
+export const adminColumns: ColumnDef<DataTableFeatures, UserTableData>[] = [
+  ...baseColumns,
   {
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,

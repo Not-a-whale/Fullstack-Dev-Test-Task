@@ -5,7 +5,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { type UserPublic, UsersService } from "@/client"
+import { type UserPublic, UsersService, type UserUpdate } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -28,6 +28,13 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
@@ -41,8 +48,8 @@ const formSchema = z
       .optional()
       .or(z.literal("")),
     confirm_password: z.string().optional(),
-    is_superuser: z.boolean().optional(),
-    is_active: z.boolean().optional(),
+    role: z.enum(["admin", "manager", "member"]),
+    is_active: z.boolean(),
   })
   .refine((data) => !data.password || data.password === data.confirm_password, {
     message: "The passwords don't match",
@@ -68,13 +75,29 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
     defaultValues: {
       email: user.email,
       full_name: user.full_name ?? undefined,
-      is_superuser: user.is_superuser,
+      role: user.role,
       is_active: user.is_active,
     },
   })
+  // formState is a proxy that only tracks the fields it's asked for during
+  // render; reading dirtyFields here (not inside onSubmit) is what makes
+  // RHF actually subscribe to it, so a checkbox toggle is seen as dirty.
+  const { dirtyFields } = form.formState
+
+  const handleOpenChange = (open: boolean) => {
+    if (open) {
+      form.reset({
+        email: user.email,
+        full_name: user.full_name ?? undefined,
+        role: user.role,
+        is_active: user.is_active,
+      })
+    }
+    setIsOpen(open)
+  }
 
   const mutation = useMutation({
-    mutationFn: (data: FormData) =>
+    mutationFn: (data: UserUpdate) =>
       UsersService.updateUser({ path: { user_id: user.id }, body: data }),
     onSuccess: () => {
       showSuccessToast("User updated successfully")
@@ -88,8 +111,26 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
   })
 
   const onSubmit = (data: FormData) => {
-    // exclude confirm_password from submission data and remove password if empty
-    const { confirm_password: _, ...submitData } = data
+    // confirm_password only exists for client-side validation, and
+    // role/is_active are pulled out to be re-added conditionally below;
+    // confirm_password isn't a field UserUpdate accepts, and it rejects
+    // unknown fields outright.
+    const { confirm_password: _, role, is_active, ...rest } = data
+    const submitData: UserUpdate = { ...rest }
+
+    // Only send role/is_active when the Admin actually changed that field.
+    // The defaults reflect whatever snapshot of the user this dialog
+    // opened with; sending them unconditionally would silently overwrite a
+    // role change or a deactivation another Admin made in the meantime,
+    // since the backend treats every field it receives as a deliberate
+    // change.
+    if (dirtyFields.role) {
+      submitData.role = role
+    }
+    if (dirtyFields.is_active) {
+      submitData.is_active = is_active
+    }
+
     if (!submitData.password) {
       delete submitData.password
     }
@@ -97,10 +138,10 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DropdownMenuItem
         onSelect={(e) => e.preventDefault()}
-        onClick={() => setIsOpen(true)}
+        onClick={() => handleOpenChange(true)}
       >
         <Pencil />
         Edit User
@@ -188,16 +229,23 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
 
               <FormField
                 control={form.control}
-                name="is_superuser"
+                name="role"
                 render={({ field }) => (
-                  <FormItem className="flex items-center gap-3 space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormLabel className="font-normal">Is superuser?</FormLabel>
+                  <FormItem>
+                    <FormLabel>Role</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                        <SelectItem value="member">Member</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
                   </FormItem>
                 )}
               />

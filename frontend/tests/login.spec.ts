@@ -111,7 +111,24 @@ test("Redirects to /login when token is wrong", async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem("access_token", "invalid_token")
   })
+
+  // The _layout guard calls the SDK directly (not through React Query), so
+  // this confirms beforeLoad itself is what observes the 401 and reacts.
+  const meResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/v1/users/me") &&
+      response.request().method() === "GET",
+  )
+
   await page.goto("/settings")
+
+  expect((await meResponse).status()).toBe(401)
+
   await page.waitForURL("/login")
   await expect(page).toHaveURL("/login")
+
+  const accessToken = await page.evaluate(() =>
+    localStorage.getItem("access_token"),
+  )
+  expect(accessToken).toBeNull()
 })

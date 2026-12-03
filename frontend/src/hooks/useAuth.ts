@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
 import {
@@ -15,6 +20,18 @@ const isLoggedIn = () => {
   return localStorage.getItem("access_token") !== null
 }
 
+/**
+ * Single exit point for ending a session: drops the token and clears the
+ * query cache so the next account (or the login screen) never sees data
+ * left over from this one. Shared by logout, the _layout guard, and the
+ * global 401 handler so every way a session can end goes through the same
+ * cleanup.
+ */
+const clearSession = (queryClient: QueryClient) => {
+  localStorage.removeItem("access_token")
+  queryClient.clear()
+}
+
 const useAuth = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -24,6 +41,11 @@ const useAuth = () => {
     queryKey: ["currentUser"],
     queryFn: async () => (await UsersService.readUserMe()).data,
     enabled: isLoggedIn(),
+    // The _layout guard already populates this query in beforeLoad, before
+    // this hook ever mounts, so skip the redundant fetch on mount. Leave
+    // refetchOnWindowFocus at its default so a revoked role/access is still
+    // picked up when the user comes back to the tab.
+    refetchOnMount: false,
   })
 
   const signUpMutation = useMutation({
@@ -54,7 +76,7 @@ const useAuth = () => {
   })
 
   const logout = () => {
-    localStorage.removeItem("access_token")
+    clearSession(queryClient)
     navigate({ to: "/login" })
   }
 
@@ -66,5 +88,5 @@ const useAuth = () => {
   }
 }
 
-export { isLoggedIn }
+export { clearSession, isLoggedIn }
 export default useAuth

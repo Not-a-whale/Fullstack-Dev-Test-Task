@@ -77,6 +77,20 @@ Stop a locally running FastAPI server before starting the Compose backend becaus
 
 **Note**: The first time you start the stack, it might take a minute for all the services to be ready. To monitor it, use `docker compose logs`, or `docker compose logs backend` for the backend service.
 
+## Review Role-Based Access Locally
+
+Use this to check that the three user roles — Admin, Manager, and Member — behave as expected when reviewing a change to access control.
+
+Start the full stack from a fresh clone, as described in [Full Stack with Docker Compose](#full-stack-with-docker-compose), then open <http://localhost:8000>.
+
+1. Log in as the seeded Admin, using the credentials from `.env` (`FIRST_SUPERUSER` / `FIRST_SUPERUSER_PASSWORD`; `admin@example.com` / `changethis` by default).
+2. Open **Users** from the sidebar, click **Add User**, and create one account with the **Manager** role and one with the **Member** role. Check **Is active?** for both.
+3. Still as the Admin, confirm both **Users** and **Metrics** are visible in the sidebar, the Users table shows every account with management controls (**Add User** and each row's actions menu), and **Metrics** shows its response.
+4. Log out and log in as the new Manager. Confirm **Users** and **Metrics** are visible and show data, but there is no **Add User** button and no row actions menu.
+5. Log out and log in as the new Member. Confirm **Users** and **Metrics** are not in the sidebar, and that going directly to <http://localhost:8000/admin> or <http://localhost:8000/metrics> redirects to the dashboard with "You don't have access to this page" — while <http://localhost:8000/settings> still opens normally.
+
+This matches backend enforcement: the Users and `GET /api/v1/metrics/` endpoints require the Admin or Manager role independently of what the UI shows, so the API denies a Member even if the frontend check were ever bypassed.
+
 ## Mailpit
 
 [Mailpit](https://mailpit.axllent.org) captures emails sent during local development instead of delivering them. The local backend connects to it at `localhost:1025`, and the Compose backend connects to the `mailpit` service. Captured emails are available at <http://localhost:8025>.
